@@ -104,7 +104,7 @@ nav{display:flex;align-items:center;justify-content:space-between;padding:1rem 0
 .bracket-round{display:flex;flex-direction:column;gap:0;min-width:160px}
 .round-label{font-family:'Rajdhani',sans-serif;font-size:0.75rem;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--text3);text-align:center;margin-bottom:0.75rem}
 .b-match{background:var(--surface2);border:1px solid var(--border);border-radius:3px;margin-bottom:1rem;overflow:hidden}
-.b-team{padding:0.5rem 0.75rem;font-family:'Rajdhani',sans-serif;font-size:0.9rem;font-weight:600;color:var(--text2);display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border)}
+.b-team{padding:0.5rem 0.75rem;font-family:'Rajdhani',sans-serif;font-size:0.9rem;font-weight:600;color:var(--text2);display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);gap:0.75rem}
 .b-team:last-child{border-bottom:none}
 .b-team.winner{color:var(--primary);background:rgba(11,196,227,0.05)}
 .b-team .score{font-size:0.8rem;color:var(--text3)}
@@ -132,11 +132,17 @@ nav{display:flex;align-items:center;justify-content:space-between;padding:1rem 0
 /* REGISTRATION */
 .registered-team{background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:0.85rem 1rem;margin-bottom:0.6rem;display:flex;align-items:center;justify-content:space-between}
 .reg-team-info{display:flex;align-items:center;gap:10px}
-.team-avatar{width:32px;height:32px;border-radius:50%;background:rgba(11,196,227,0.15);border:1px solid rgba(11,196,227,0.3);display:flex;align-items:center;justify-content:center;font-family:'Rajdhani',sans-serif;font-weight:700;font-size:0.8rem;color:var(--primary)}
+.team-avatar{width:32px;height:32px;border-radius:50%;background:rgba(11,196,227,0.15);border:1px solid rgba(11,196,227,0.3);display:flex;align-items:center;justify-content:center;font-family:'Rajdhani',sans-serif;font-weight:700;font-size:0.8rem;color:var(--primary);object-fit:cover}
+.team-cell,.team-inline{display:inline-flex;align-items:center;gap:0.45rem}
+.team-inline.reverse{flex-direction:row-reverse}
+.team-logo-sm{width:24px;height:24px;border-radius:3px;border:1px solid var(--border);object-fit:cover;background:var(--surface3);flex:0 0 24px}
+.team-logo-sm.logo-fallback{display:inline-flex;align-items:center;justify-content:center;color:var(--primary);font-family:'Rajdhani',sans-serif;font-size:0.65rem;font-weight:700;background:rgba(11,196,227,0.12)}
+.logo-preview{align-items:center;gap:0.65rem;margin-top:0.5rem;color:var(--text3);font-size:0.78rem}
+.logo-preview img{width:42px;height:42px;border-radius:4px;border:1px solid var(--border);object-fit:cover;background:var(--surface3)}
 .team-detail strong{font-family:'Rajdhani',sans-serif;font-size:0.95rem;color:var(--white);display:block}
 .team-detail span{font-size:0.75rem;color:var(--text3)}
 
-.member-row{display:flex;gap:0.5rem;margin-bottom:0.5rem;align-items:center}
+.member-row{display:flex;gap:0.5rem;margin-bottom:0.5rem;align-items:center;flex-wrap:wrap}
 .member-num{font-size:0.75rem;color:var(--text3);min-width:60px;font-weight:500}
 
 .alert{padding:0.75rem 1rem;border-radius:3px;font-size:0.85rem;margin-bottom:1rem}

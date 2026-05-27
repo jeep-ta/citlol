@@ -37,8 +37,10 @@
               <input class="form-input" id="reg-team-name" placeholder="e.g., Cipher Squad" maxlength="30">
             </div>
             <div class="form-group">
-              <label class="form-label">Section / Year Level</label>
-              <input class="form-input" id="reg-section" placeholder="e.g., BSIT 3A">
+              <label class="form-label">Team Logo</label>
+              <input class="form-input" type="file" id="reg-logo" accept="image/png,image/jpeg,image/webp">
+              <div class="form-note">PNG, JPG, or WebP. Max 700 KB.</div>
+              <div id="reg-logo-preview" class="logo-preview" style="display:none"></div>
             </div>
           </div>
 
@@ -69,11 +71,46 @@
   <script src="/js/shared.js"></script>
   <script>
     let teams = [];
+    let selectedLogoDataUrl = '';
 
     async function init() {
       initNav('register');
       buildMembersForm();
+      bindLogoUpload();
       await loadTeams();
+    }
+
+    function bindLogoUpload() {
+      document.getElementById('reg-logo').addEventListener('change', async e => {
+        try {
+          selectedLogoDataUrl = await readLogoFile(e.target.files[0]);
+          document.getElementById('reg-logo-preview').style.display = selectedLogoDataUrl ? 'flex' : 'none';
+          document.getElementById('reg-logo-preview').innerHTML = selectedLogoDataUrl
+            ? `<img src="${selectedLogoDataUrl}" alt="Team logo preview"><span>Logo ready</span>`
+            : '';
+        } catch (err) {
+          selectedLogoDataUrl = '';
+          e.target.value = '';
+          document.getElementById('reg-logo-preview').style.display = 'none';
+          showAlert('reg-alert', err.message, 'warn');
+        }
+      });
+    }
+
+    function readLogoFile(file) {
+      return new Promise((resolve, reject) => {
+        if (!file) return resolve('');
+        if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+          return reject(new Error('Logo must be a PNG, JPG, or WebP image.'));
+        }
+        if (file.size > 700 * 1024) {
+          return reject(new Error('Logo must be 700 KB or smaller.'));
+        }
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Could not read the logo image.'));
+        reader.readAsDataURL(file);
+      });
     }
 
     async function loadTeams() {
@@ -92,22 +129,23 @@
       <span class="member-num">Player ${i}${i === 1 ? ' (Cap)' : ''}</span>
       <input class="form-input" id="mem-name-${i}" placeholder="Full Name" style="flex:1">
       <input class="form-input" id="mem-ign-${i}" placeholder="In-Game Name (IGN)" style="flex:1;margin-left:6px">
+      <input class="form-input" id="mem-section-${i}" placeholder="Section" style="flex:0.75;margin-left:6px">
     </div>`;
       }
       html += `<div class="member-row">
     <span class="member-num">Sub</span>
     <input class="form-input" id="mem-name-6" placeholder="Full Name (optional)" style="flex:1">
     <input class="form-input" id="mem-ign-6" placeholder="IGN (optional)" style="flex:1;margin-left:6px">
+    <input class="form-input" id="mem-section-6" placeholder="Section (optional)" style="flex:0.75;margin-left:6px">
   </div>`;
       document.getElementById('members-form').innerHTML = html;
     }
 
     async function registerTeam() {
       const name = document.getElementById('reg-team-name').value.trim();
-      const section = document.getElementById('reg-section').value.trim();
 
-      if (!name || !section) {
-        showAlert('reg-alert', 'Please fill in the team name and section.', 'warn');
+      if (!name) {
+        showAlert('reg-alert', 'Please fill in the team name.', 'warn');
         return;
       }
 
@@ -115,18 +153,24 @@
       for (let i = 1; i <= 5; i++) {
         const n = document.getElementById(`mem-name-${i}`).value.trim();
         const g = document.getElementById(`mem-ign-${i}`).value.trim();
-        if (!n || !g) {
-          showAlert('reg-alert', `Player ${i} name and IGN are required.`, 'warn');
+        const section = document.getElementById(`mem-section-${i}`).value.trim();
+        if (!n || !g || !section) {
+          showAlert('reg-alert', `Player ${i} name, IGN, and section are required.`, 'warn');
           return;
         }
-        members.push({ name: n, ign: g, role: i === 1 ? 'captain' : 'player' });
+        members.push({ name: n, ign: g, section, role: i === 1 ? 'captain' : 'player' });
       }
 
       // Optional sub
       const subName = document.getElementById('mem-name-6').value.trim();
       const subIgn = document.getElementById('mem-ign-6').value.trim();
-      if (subName && subIgn) {
-        members.push({ name: subName, ign: subIgn, role: 'sub' });
+      const subSection = document.getElementById('mem-section-6').value.trim();
+      if (subName || subIgn || subSection) {
+        if (!subName || !subIgn || !subSection) {
+          showAlert('reg-alert', 'Sub name, IGN, and section must all be filled if adding a sub.', 'warn');
+          return;
+        }
+        members.push({ name: subName, ign: subIgn, section: subSection, role: 'sub' });
       }
 
       const btn = document.getElementById('reg-submit-btn');
@@ -134,15 +178,19 @@
       btn.disabled = true;
 
       try {
-        await API.post('/api/teams', { name, section, members });
+        await API.post('/api/teams', { name, members, logoDataUrl: selectedLogoDataUrl });
         showAlert('reg-alert', `Team "${name}" has been registered successfully!`, 'success');
 
         // Clear form
         document.getElementById('reg-team-name').value = '';
-        document.getElementById('reg-section').value = '';
+        document.getElementById('reg-logo').value = '';
+        selectedLogoDataUrl = '';
+        document.getElementById('reg-logo-preview').style.display = 'none';
+        document.getElementById('reg-logo-preview').innerHTML = '';
         for (let i = 1; i <= 6; i++) {
           document.getElementById(`mem-name-${i}`).value = '';
           document.getElementById(`mem-ign-${i}`).value = '';
+          document.getElementById(`mem-section-${i}`).value = '';
         }
 
         await loadTeams();
@@ -160,6 +208,9 @@
         el.innerHTML = '<div style="text-align:center;padding:2rem;color:var(--text3)">No teams registered yet.</div>';
         return;
       }
+      teams.forEach(team => {
+        team.section = teamSections(team);
+      });
       el.innerHTML = teams.map((t, i) => {
         const igns = t.members ? t.members.filter(m => m.role !== 'sub').map(m => m.ign).join(', ') : '';
         const statusBadge = t.status === 'confirmed'
@@ -167,7 +218,7 @@
           : '<span class="badge badge-primary">Registered</span>';
         return `<div class="registered-team">
       <div class="reg-team-info">
-        <div class="team-avatar">${t.name.substring(0, 2).toUpperCase()}</div>
+        ${teamLogoHtml(t, 'team-avatar')}
         <div class="team-detail">
           <strong>${t.name}</strong>
           <span>${t.section} · ${igns}</span>
@@ -176,6 +227,16 @@
       ${statusBadge}
     </div>`;
       }).join('');
+    }
+
+    function teamSections(team) {
+      const sections = [...new Set((team.members || []).map(m => m.section).filter(Boolean))];
+      return sections.length ? sections.join(', ') : (team.section || 'No section');
+    }
+
+    function teamLogoHtml(team, className) {
+      if (team.logoDataUrl) return `<img class="${className}" src="${team.logoDataUrl}" alt="${team.name} logo">`;
+      return `<div class="${className}">${team.name.substring(0, 2).toUpperCase()}</div>`;
     }
 
     init();

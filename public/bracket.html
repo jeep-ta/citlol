@@ -75,9 +75,18 @@
       const d = (bracketData[currentFormat] && bracketData[currentFormat][slotId]) || { t1: 'TBD', t2: 'TBD', s1: '', s2: '', w: 0 };
       const esc = str => (str || '');
       return `<div class="b-match">
-    <div class="b-team ${d.w === 1 ? 'winner' : ''}">${esc(d.t1)}<span class="score">${esc(d.s1)}</span></div>
-    <div class="b-team ${d.w === 2 ? 'winner' : ''}">${esc(d.t2)}<span class="score">${esc(d.s2)}</span></div>
+    <div class="b-team ${d.w === 1 ? 'winner' : ''}">${bracketTeamHtml(esc(d.t1))}<span class="score">${esc(d.s1)}</span></div>
+    <div class="b-team ${d.w === 2 ? 'winner' : ''}">${bracketTeamHtml(esc(d.t2))}<span class="score">${esc(d.s2)}</span></div>
   </div>`;
+    }
+
+    function bracketTeamHtml(name) {
+      const team = teams.find(t => t.name === name);
+      if (!team || name === 'TBD' || name === 'BYE') return `<span class="team-inline"><span class="team-logo-sm logo-fallback">${name.substring(0, 2).toUpperCase()}</span><span>${name}</span></span>`;
+      const logo = team.logoDataUrl
+        ? `<img class="team-logo-sm" src="${team.logoDataUrl}" alt="${team.name} logo">`
+        : `<span class="team-logo-sm logo-fallback">${team.name.substring(0, 2).toUpperCase()}</span>`;
+      return `<span class="team-inline">${logo}<span>${team.name}</span></span>`;
     }
 
     function renderBracket() {
@@ -179,7 +188,7 @@
         }).join('');
         const w = matrix[i].filter(r => r === 'W').length;
         const l = matrix[i].filter(r => r === 'L').length;
-        return `<tr><td class="team-name">${team.name}</td>${cells}<td style="color:var(--text2)">${w}</td><td style="color:var(--text2)">${l}</td><td style="font-weight:600;color:var(--primary)">${w * 3}</td></tr>`;
+        return `<tr><td class="team-name">${bracketTeamHtml(team.name)}</td>${cells}<td style="color:var(--text2)">${w}</td><td style="color:var(--text2)">${l}</td><td style="font-weight:600;color:var(--primary)">${w * 3}</td></tr>`;
       }).join('');
 
       return `<div class="card"><div class="card-title">Round Robin — All vs All</div>
@@ -203,7 +212,7 @@
       ${grp.map((t, i) => `<div class="group-team ${i < 2 ? 'advance' : ''}">
         <div style="display:flex;align-items:center;gap:8px">
           <span style="font-size:0.7rem;color:var(--text3);min-width:14px">${i + 1}</span>
-          <span class="name">${t.name}</span>
+          <span class="name">${bracketTeamHtml(t.name)}</span>
           ${i < 2 ? '<span class="badge badge-primary" style="font-size:0.6rem;padding:0.1rem 0.4rem">ADV</span>' : ''}
         </div>
         <span class="rec">${t.w}-${t.l}</span>

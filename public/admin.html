@@ -315,12 +315,15 @@
         tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text3);padding:1.5rem">No teams registered</td></tr>';
         return;
       }
+      teams.forEach(team => {
+        team.section = teamSections(team);
+      });
       tbody.innerHTML = teams.map(t => {
         const playerIGNs = t.members ? t.members.map(m => m.ign).join(', ') : '—';
         const statusClass = t.status === 'confirmed' ? 'badge-green' : 'badge-primary';
         return `<tr>
       <td style="color:var(--text3)">${t.id}</td>
-      <td><strong style="color:var(--white)">${t.name}</strong></td>
+      <td><div class="team-cell">${teamLogoHtml(t, 'team-logo-sm')}<strong style="color:var(--white)">${t.name}</strong></div></td>
       <td>${t.section}</td>
       <td style="font-size:0.78rem;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${playerIGNs}">${playerIGNs}</td>
       <td><span class="badge ${statusClass}">${t.status}</span></td>
@@ -334,6 +337,16 @@
       }).join('');
     }
 
+    function teamSections(team) {
+      const sections = [...new Set((team.members || []).map(m => m.section).filter(Boolean))];
+      return sections.length ? sections.join(', ') : (team.section || 'No section');
+    }
+
+    function teamLogoHtml(team, className) {
+      if (team.logoDataUrl) return `<img class="${className}" src="${team.logoDataUrl}" alt="${team.name} logo">`;
+      return `<span class="${className} logo-fallback">${team.name.substring(0, 2).toUpperCase()}</span>`;
+    }
+
     function showAddTeamModal() {
       let memberFields = '';
       for (let i = 1; i <= 5; i++) {
@@ -341,44 +354,87 @@
       <span class="member-num">P${i}${i === 1 ? ' (C)' : ''}</span>
       <input class="form-input" id="modal-pn-${i}" placeholder="Name" style="flex:1">
       <input class="form-input" id="modal-pi-${i}" placeholder="IGN" style="flex:1;margin-left:4px">
+      <input class="form-input" id="modal-ps-${i}" placeholder="Section" style="flex:0.75;margin-left:4px">
     </div>`;
       }
       memberFields += `<div class="member-row">
     <span class="member-num">Sub</span>
     <input class="form-input" id="modal-pn-6" placeholder="Name (opt)" style="flex:1">
     <input class="form-input" id="modal-pi-6" placeholder="IGN (opt)" style="flex:1;margin-left:4px">
+    <input class="form-input" id="modal-ps-6" placeholder="Section (opt)" style="flex:0.75;margin-left:4px">
   </div>`;
 
       openModal(`
     <div class="modal-title">Add New Team</div>
     <div class="form-group"><label class="form-label">Team Name</label><input class="form-input" id="modal-team-name" placeholder="Team name"></div>
-    <div class="form-group"><label class="form-label">Section</label><input class="form-input" id="modal-team-section" placeholder="e.g., BSIT 3A"></div>
+    <div class="form-group">
+      <label class="form-label">Team Logo</label>
+      <input class="form-input" type="file" id="modal-team-logo" accept="image/png,image/jpeg,image/webp">
+      <div class="form-note">PNG, JPG, or WebP. Max 700 KB.</div>
+      <div id="modal-logo-preview" class="logo-preview" style="display:none"></div>
+    </div>
     <div class="form-group"><label class="form-label">Members</label>${memberFields}</div>
     <div class="modal-actions">
       <button class="btn btn-outline btn-sm" onclick="closeModal()">Cancel</button>
       <button class="btn btn-primary btn-sm" onclick="submitAddTeam()">Add Team</button>
     </div>
   `);
+      document.getElementById('modal-team-logo').addEventListener('change', async e => {
+        try {
+          const logoDataUrl = await readLogoFile(e.target.files[0]);
+          e.target.dataset.logo = logoDataUrl;
+          document.getElementById('modal-logo-preview').style.display = logoDataUrl ? 'flex' : 'none';
+          document.getElementById('modal-logo-preview').innerHTML = logoDataUrl
+            ? `<img src="${logoDataUrl}" alt="Team logo preview"><span>Logo ready</span>`
+            : '';
+        } catch (err) {
+          e.target.dataset.logo = '';
+          e.target.value = '';
+          document.getElementById('modal-logo-preview').style.display = 'none';
+          alert(err.message);
+        }
+      });
+    }
+
+    function readLogoFile(file) {
+      return new Promise((resolve, reject) => {
+        if (!file) return resolve('');
+        if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+          return reject(new Error('Logo must be a PNG, JPG, or WebP image.'));
+        }
+        if (file.size > 700 * 1024) {
+          return reject(new Error('Logo must be 700 KB or smaller.'));
+        }
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Could not read the logo image.'));
+        reader.readAsDataURL(file);
+      });
     }
 
     async function submitAddTeam() {
       const name = document.getElementById('modal-team-name').value.trim();
-      const section = document.getElementById('modal-team-section').value.trim();
-      if (!name || !section) { alert('Name and section required'); return; }
+      const logoDataUrl = document.getElementById('modal-team-logo').dataset.logo || '';
+      if (!name) { alert('Team name required'); return; }
 
       const members = [];
       for (let i = 1; i <= 5; i++) {
         const n = document.getElementById(`modal-pn-${i}`).value.trim();
         const g = document.getElementById(`modal-pi-${i}`).value.trim();
-        if (!n || !g) { alert(`Player ${i} name and IGN required`); return; }
-        members.push({ name: n, ign: g, role: i === 1 ? 'captain' : 'player' });
+        const section = document.getElementById(`modal-ps-${i}`).value.trim();
+        if (!n || !g || !section) { alert(`Player ${i} name, IGN, and section required`); return; }
+        members.push({ name: n, ign: g, section, role: i === 1 ? 'captain' : 'player' });
       }
       const sn = document.getElementById('modal-pn-6').value.trim();
       const si = document.getElementById('modal-pi-6').value.trim();
-      if (sn && si) members.push({ name: sn, ign: si, role: 'sub' });
+      const ss = document.getElementById('modal-ps-6').value.trim();
+      if (sn || si || ss) {
+        if (!sn || !si || !ss) { alert('Sub name, IGN, and section must all be filled if adding a sub'); return; }
+        members.push({ name: sn, ign: si, section: ss, role: 'sub' });
+      }
 
       try {
-        await API.post('/api/teams', { name, section, members });
+        await API.post('/api/teams', { name, members, logoDataUrl });
         closeModal();
         showAlert('admin-alert', `Team "${name}" added`, 'success');
         await refreshAll();

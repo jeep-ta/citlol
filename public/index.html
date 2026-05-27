@@ -122,9 +122,9 @@
         html += `<div class="match-card">
       <div class="match-date"><span class="day">${formatDate(m.date).split(' ')[1] || '?'}</span>${formatDate(m.date).split(' ')[0] || ''}</div>
       <div class="match-vs">
-        <div class="match-team left">${m.team1Name}</div>
+        <div class="match-team left">${matchTeamHtml(m.team1Name, m.team1Logo, true)}</div>
         <div class="match-score" style="${scoreStyle}">${scoreDisplay}</div>
-        <div class="match-team">${m.team2Name}</div>
+        <div class="match-team">${matchTeamHtml(m.team2Name, m.team2Logo)}</div>
       </div>
       <div class="match-status">${badge}</div>
     </div>`;
@@ -132,6 +132,14 @@
 
       if (!html) html = '<div style="text-align:center;padding:2rem;color:var(--text3)">No matches found for this filter.</div>';
       document.getElementById('schedule-list').innerHTML = html;
+    }
+
+    function matchTeamHtml(name, logoDataUrl, reverse = false) {
+      const logo = logoDataUrl
+        ? `<img class="team-logo-sm" src="${logoDataUrl}" alt="${name} logo">`
+        : `<span class="team-logo-sm logo-fallback">${name.substring(0, 2).toUpperCase()}</span>`;
+      const text = `<span>${name}</span>`;
+      return `<span class="team-inline ${reverse ? 'reverse' : ''}">${reverse ? text + logo : logo + text}</span>`;
     }
 
     let countdownInterval;

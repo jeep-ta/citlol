@@ -16,10 +16,20 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '2mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 const activeSessions = {};
+
+function summarizeTeamSections(team) {
+  const sections = [...new Set((team.members || []).map(member => member.section).filter(Boolean))];
+  return sections.length ? sections.join(', ') : (team.section || 'No section');
+}
+
+function isValidLogoDataUrl(value) {
+  if (!value) return true;
+  return /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value) && value.length <= 950000;
+}
 
 function asyncRoute(handler) {
   return (req, res, next) => {
@@ -67,20 +77,28 @@ app.get('/api/teams/:id', asyncRoute(async (req, res) => {
 
 app.post('/api/teams', asyncRoute(async (req, res) => {
   const data = await readData();
-  const { name, section, members } = req.body;
+  const { name, section, members, logoDataUrl } = req.body;
 
-  if (!name || !section || !members || members.length < 5) {
-    return res.status(400).json({ error: 'Team name, section, and at least 5 members required' });
+  if (!name || !members || members.length < 5) {
+    return res.status(400).json({ error: 'Team name and at least 5 members required' });
+  }
+  if (members.some(member => !member.name || !member.ign || !member.section)) {
+    return res.status(400).json({ error: 'Each player must include name, IGN, and section' });
+  }
+  if (!isValidLogoDataUrl(logoDataUrl)) {
+    return res.status(400).json({ error: 'Team logo must be a PNG, JPG, or WebP image under 700 KB' });
   }
   if (data.teams.find(t => t.name.toLowerCase() === name.toLowerCase())) {
     return res.status(409).json({ error: 'A team with that name already exists' });
   }
 
+  const fallbackSection = section || [...new Set(members.map(member => member.section).filter(Boolean))].join(', ');
   const team = {
     id: data.settings.nextId.teams++,
     name,
-    section,
+    section: fallbackSection,
     members,
+    logoDataUrl: logoDataUrl || '',
     status: 'registered',
     createdAt: new Date().toISOString()
   };
@@ -96,11 +114,17 @@ app.put('/api/teams/:id', requireAuth, asyncRoute(async (req, res) => {
   const idx = data.teams.findIndex(t => t.id === parseInt(req.params.id, 10));
   if (idx === -1) return res.status(404).json({ error: 'Team not found' });
 
-  const { name, section, members, status } = req.body;
+  const { name, section, members, status, logoDataUrl } = req.body;
   if (name) data.teams[idx].name = name;
   if (section) data.teams[idx].section = section;
   if (members) data.teams[idx].members = members;
   if (status) data.teams[idx].status = status;
+  if (logoDataUrl !== undefined) {
+    if (!isValidLogoDataUrl(logoDataUrl)) {
+      return res.status(400).json({ error: 'Team logo must be a PNG, JPG, or WebP image under 700 KB' });
+    }
+    data.teams[idx].logoDataUrl = logoDataUrl;
+  }
 
   await writeData(data);
   await logAdminAction(req.adminUser, `Updated team #${req.params.id} (${data.teams[idx].name}) details`);
@@ -122,10 +146,13 @@ app.delete('/api/teams/:id', requireAuth, asyncRoute(async (req, res) => {
 app.get('/api/matches', asyncRoute(async (req, res) => {
   const data = await readData();
   const teams = data.teams;
+  const teamById = id => teams.find(t => t.id === id);
   const enriched = data.matches.map(m => ({
     ...m,
-    team1Name: teams.find(t => t.id === m.team1Id)?.name || 'TBD',
-    team2Name: teams.find(t => t.id === m.team2Id)?.name || 'TBD'
+    team1Name: teamById(m.team1Id)?.name || 'TBD',
+    team2Name: teamById(m.team2Id)?.name || 'TBD',
+    team1Logo: teamById(m.team1Id)?.logoDataUrl || '',
+    team2Logo: teamById(m.team2Id)?.logoDataUrl || ''
   }));
   res.json(enriched);
 }));
@@ -193,7 +220,7 @@ app.get('/api/standings', asyncRoute(async (req, res) => {
   const standings = {};
 
   data.teams.forEach(t => {
-    standings[t.id] = { id: t.id, name: t.name, section: t.section, w: 0, l: 0, gw: 0, gl: 0, pts: 0 };
+    standings[t.id] = { id: t.id, name: t.name, section: summarizeTeamSections(t), w: 0, l: 0, gw: 0, gl: 0, pts: 0 };
   });
 
   data.matches.filter(m => m.status === 'done' && m.team1Id && m.team2Id).forEach(m => {
