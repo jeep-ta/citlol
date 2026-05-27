@@ -1,0 +1,16 @@
+{
+  "name": "cit-tournament",
+  "version": "1.0.0",
+  "description": "CIT Rift Games Tournament Management System",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^17.4.0",
+    "express": "^4.21.0",
+    "mongoose": "^9.3.3"
+  }
+}
